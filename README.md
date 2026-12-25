@@ -1,11 +1,11 @@
-# 2022-08-25 · Configurable threads and Python 3
+# 2022-09-28 · Dedicated site detector
 
 > **Historical excerpts only · 历史代码节选，不可直接运行**  
 > For analysis / 实际分析请使用 [TNTdetector Basic](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/basic-2023-05-15).
 
-The seventh argument set the thread count for alignment and sorting. Both detection routines were called with Python 3.
+A dedicated driver gave each sample its own filename prefix. In the resequencing excerpt, the MAPQ < 30 exclusion was commented out.
 
-**可调线程与 Python 3**　比对和排序的线程数从固定的 20 改为由第七个参数指定，两条检测路径均改用 Python 3。
+**独立位点检测入口**　位点检测有了独立入口，文件加上样品前缀。重测序代码节选中，原先排除 MAPQ 低于 30 的判断已被注释掉。
 
 The date identifies the development stage, not the publication date. The excerpts omit unrelated steps and use a placeholder for an external dependency. Read each block as selected lines, not a complete program.
 
@@ -13,38 +13,38 @@ The date identifies the development stage, not the publication date. The excerpt
 
 ## Selected code · 代码节选
 
-### tdna.sh
+### TNTdetector.sh
 
 ```bash
 # Historical excerpt, for comparison only. Not a complete program.
 # index
-bwa index -a is ref.fa
-bwa mem -t $7 ref.fa $3 $4 | samtools sort -@ $7 -o align.sorted.bam
-samtools index align.sorted.bam
+bwa index -a is ${8}.ref.fa
+bwa mem -t $7 ${8}.ref.fa $3 $4 | samtools sort -@ $7 -o ${8}.align.sorted.bam
+samtools index ${8}.align.sorted.bam
 
 # find useful reads.
-samtools view align.sorted.bam Exogenous > Exogenous.sam
-awk '{if ($7!="=") print $0}' Exogenous.sam > posible.sam
-awk '{print $1}' posible.sam | sort | uniq > posible.id
+samtools view ${8}.align.sorted.bam Exogenous > ${8}.Exogenous.sam
+awk '{if ($7!="=") print $0}' ${8}.Exogenous.sam > ${8}.posible.sam
+awk '{print $1}' ${8}.posible.sam | sort | uniq > ${8}.posible.id
 java -jar <external-JAR> FilterSamReads \
-       I=align.sorted.bam \
-       O=posible.bam \
-       READ_LIST_FILE=posible.id \
+       I=${8}.align.sorted.bam \
+       O=${8}.posible.bam \
+       READ_LIST_FILE=${8}.posible.id \
        FILTER=includeReadList
-samtools view posible.bam > posible.sam
-awk '{print $1}' posible.sam | sort | uniq -c | awk '{if ($1 > 2) print $2}' > useful.id
+samtools view ${8}.posible.bam > ${8}.posible.sam
+awk '{print $1}' ${8}.posible.sam | sort | uniq -c | awk '{if ($1 > 2) print $2}' > ${8}.useful.id
 java -jar <external-JAR> FilterSamReads \
-       I=posible.bam \
-       O=useful.bam \
-       READ_LIST_FILE=useful.id \
+       I=${8}.posible.bam \
+       O=${8}.useful.bam \
+       READ_LIST_FILE=${8}.useful.id \
        FILTER=includeReadList
-samtools sort -n -o useful.sorted.bam -T sorting -@ $7 useful.bam
-samtools view useful.sorted.bam > useful.sam
-awk '{if ($6~/H/ || $6~/S/) print $0}' useful.sam  > t.sam
-awk '{if ($3 != "Exogenous") print $0}' t.sam > useful.thin.sam
+samtools sort -n -o ${8}.useful.sorted.bam -T sorting -@ $7 ${8}.useful.bam
+samtools view ${8}.useful.sorted.bam > ${8}.useful.sam
+awk '{if ($6~/H/ || $6~/S/) print $0}' ${8}.useful.sam  > t.sam
+awk '{if ($3 != "Exogenous") print $0}' t.sam > ${8}.useful.thin.sam
 
-python3 scripts/sites.NGS.py
-python3 scripts/sites.py
+python3 scripts/sites.NGS.py $8
+python3 scripts/sites.py $8
 ```
 
 ### sites.py
@@ -110,8 +110,8 @@ while True:
     if flag%2!=1:
         continue
     MAPQ = t[4]
-    if int(MAPQ) < 30:
-        continue
+    #if int(MAPQ) < 30:
+    #    continue
     if re.match(r'^[0-9]*.H',t[5]) or re.match(r'^[0-9]*.S',t[5]):
         mylist.append(t[2]+"\t"+pos+"\n")
     else:
