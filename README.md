@@ -1,51 +1,144 @@
-# TNTdetector Basic
+# 2022-08-24 · Paired-end prototype
 
-**Candidate Tnt1 insertion sites from paired-end sequencing.** Use one sample or a directory of pairs. The two modes are targeted capture (`0`) and whole-genome resequencing (`1`).
+> **Historical excerpts only · 历史代码节选，不可直接运行**  
+> For analysis / 实际分析请使用 [TNTdetector Basic](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/basic-2023-05-15).
 
-[中文说明](README.zh-CN.md) · [Development milestones](HISTORY.md)
+A single sample was processed at a time. The driver selected a capture or resequencing routine and used a fixed 20 threads.
 
-This is a detection-only reconstruction of the early workflow through the May 2023 batch interface. The historical tags preserve selected source excerpts, not original release dates. The runnable code is on `main`. The source tree includes no biological datasets.
+**单样品双模式原型**　一次处理一份双端测序样品，按数据类型选择探针捕获或重测序检测程序。比对与排序固定使用 20 个线程。
 
-## Run a check
+The date identifies the development stage, not the publication date. The excerpts omit unrelated steps and use a placeholder for an external dependency. Read each block as selected lines, not a complete program.
 
-Use Bash, Python 3.10+ (standard library), BWA and SAMtools with `sort -n` support. Keep the software separate from sample files. From the software directory:
+日期表示开发阶段。以下为保留的比对、筛选和计数代码片段，省略了无关步骤，外部依赖路径使用占位符。
 
-```bash
-python3 tests/check.py
-```
+## Selected code · 代码节选
 
-This test generates a mock host, an artificial element and two sets of paired reads in a temporary directory. Both modes should find one candidate near sim:4200 and none in the negative fixture. It also checks rejection of incomplete pairs and reuse of result paths. This is an installation test, not a measure of biological accuracy.
-
-## Single sample
+### tdna.sh
 
 ```bash
-bash TNTdetector.sh host.fa.gz element.gb reads/A_1.fq.gz reads/A_2.fq.gz 0 18 A_sites.tsv
+# Historical excerpt, for comparison only. Not a complete program.
+# index
+bwa index -a is ref.fa
+bwa mem -t 20 ref.fa $3 $4 | samtools sort -@ 20 -o align.sorted.bam
+samtools index align.sorted.bam
+
+# find useful reads.
+samtools view align.sorted.bam Exogenous > Exogenous.sam
+awk '{if ($7!="=") print $0}' Exogenous.sam > posible.sam
+awk '{print $1}' posible.sam | sort | uniq > posible.id
+java -jar <external-JAR> FilterSamReads \
+       I=align.sorted.bam \
+       O=posible.bam \
+       READ_LIST_FILE=posible.id \
+      FILTER=includeReadList
+samtools view posible.bam > posible.sam
+awk '{print $1}' posible.sam | sort | uniq -c | awk '{if ($1 > 2) print $2}' > useful.id
+java -jar <external-JAR> FilterSamReads \
+       I=posible.bam \
+       O=useful.bam \
+       READ_LIST_FILE=useful.id \
+      FILTER=includeReadList
+samtools sort -n -o useful.sorted.bam -T sorting -@ 20 useful.bam
+samtools view useful.sorted.bam > useful.sam
+awk '{if ($6~/H/ || $6~/S/) print $0}' useful.sam  > t.sam
+awk '{if ($3 != "Exogenous") print $0}' t.sam > useful.thin.sam
+
+python scripts/sites.NGS.py
+python scripts/sites.py
 ```
 
-Arguments: host FASTA (plain or gzip), a single uncompressed GenBank record with ORIGIN, mate 1, mate 2, mode, threads, and a **new** result file in an existing directory. Use distinct contig names; `Exogenous` is reserved for the element. Sequence alphabet: A/C/G/T/N. Use paired FASTQ with consistent pair names.
+### sites.py
 
-## Batch
+```python
+# Historical excerpt, for comparison only. Not a complete program.
+mylist = []
+while True:
+    line = inputfile.readline()
+    if not line:
+        break
+    t = line.split("\t")
+    pos = t[3]
+    flag = int(t[1])
+    if flag%2!=1:
+        continue
+    MAPQ = t[4]
+    if int(MAPQ) < 30:
+        continue
+    if re.match(r'^[0-9]*.H',t[5]) or re.match(r'^[0-9]*.S',t[5]):
+        mylist.append(t[2]+"\t"+pos+"\n")
+    else:
+        num = re.findall("\d+\.?\d*", t[5])
+        num = list(map(int,num))
+        dpos = sum(num)-num[-1]
+        bflag = bin(flag)
+        if flag > 15:
+            if bflag[-5] == "1":
+                pos = str(int(t[3])+dpos)
+            else:
+                pos = str(int(t[3])+dpos)
+        mylist.append(t[2]+"\t"+pos+"\n")
 
-```bash
-bash RunAll.sh host.fa.gz element.gb reads 1 18 calls
+count={}
+for item in mylist:
+    itm = item.replace("\n","")
+    itm = itm.split("\t")
+    CHR = itm[0]
+    POS = int(itm[1])
+    n=0
+    for i in range(POS-500,POS+500):
+        if CHR+"\t"+str(i)+"\n" in count:
+            n=1
+            break
+    if n==0:
+        count[item]=1
+    else:
+        count[CHR+"\t"+str(i)+"\n"] += 1
 ```
 
-Arguments: host, element, input directory, mode, threads, **new** result directory. Supply matched `*_1.fq.gz` and `*_2.fq.gz` files or the analogous `.fastq.gz` pairs at the top level. Use one prefix per sample. Other names are not scanned. Check the reported number of pairs against the expected list. Process each assay type separately.
+### sites.NGS.py
 
-The driver runs samples sequentially. Each sample uses temporary space beside its result for the joint index and name-sorted alignments. Allow enough disk for the full alignment. Reduce the thread count if memory is limited. A failure stops the batch. Retry the unfinished inputs in a fresh directory.
+```python
+# Historical excerpt, for comparison only. Not a complete program.
+mylist = []
+while True:
+    line = inputfile.readline()
+    if not line:
+        break
+    t = line.split("\t")
+    pos = t[3]
+    flag = int(t[1])
+    if flag%2!=1:
+        continue
+    MAPQ = t[4]
+    if int(MAPQ) < 30:
+        continue
+    if re.match(r'^[0-9]*.H',t[5]) or re.match(r'^[0-9]*.S',t[5]):
+        mylist.append(t[2]+"\t"+pos+"\n")
+    else:
+        num = re.findall("\d+\.?\d*", t[5])
+        num = list(map(int,num))
+        dpos = sum(num)-num[-1]
+        bflag = bin(flag)
+        if flag > 15:
+            if bflag[-5] == "1":
+                pos = str(int(t[3])+dpos)
+            else:
+                pos = str(int(t[3])+dpos)
+        mylist.append(t[2]+"\t"+pos+"\n")
 
-## Reading a table
-
-| Field | Meaning |
-|---|---|
-| `#chr` | Reference contig |
-| `pos` | Approximate 1-based host coordinate of the first observation seeding the cluster |
-| `support` | Count of contributing clipped host alignment records, not a count of independent molecules |
-
-The early filter looks for a read name with more than two alignment records and an element alignment whose mate field differs from `=`. The program collects clipped host alignments in that group. It derives a candidate from the start or end of the host alignment. It assigns an observation to the first existing anchor in the historical search interval from position −500 through position +499, or starts a new cluster. Nearby insertions can merge; pair-only evidence may be missed.
-
-The targeted mode requires host MAPQ ≥30 and ≥5 contributing alignments. Resequencing follows the September 2022 screen without a host MAPQ cutoff and reports clusters with ≥1 observation. Single-record calls are exploratory. A table with only the header means no candidate passed these filters. Confirm candidate sites independently.
-
-## Scope of the reconstruction
-
-The Basic edition reads the entire GenBank sequence, uses reference-consuming CIGAR operations for 1-based end positions, and groups records by query name with SAMtools. It uses fixed screening minima instead of a cohort-derived threshold, so one-site and empty samples are valid. The batch interface uses a dedicated result directory and an explicit site-only driver. Historical calls may differ. See [the chronological notes](HISTORY.md) for the distinction between source excerpts and the runnable edition.
+count={}
+for item in mylist:
+    itm = item.replace("\n","")
+    itm = itm.split("\t")
+    CHR = itm[0]
+    POS = int(itm[1])
+    n=0
+    for i in range(POS-500,POS+500):
+        if CHR+"\t"+str(i)+"\n" in count:
+            n=1
+            break
+    if n==0:
+        count[item]=1
+    else:
+        count[CHR+"\t"+str(i)+"\n"] += 1
+```
