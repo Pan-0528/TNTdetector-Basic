@@ -1,0 +1,17 @@
+*.gz
+*.fq
+*.fastq
+*.fa*
+*.gb*
+*.tsv
+*.sam
+*.bam*
+*.log
+*.zip
+*.bundle
+.env*
+.DS_Store
+._*
+__pycache__/
+reads/
+calls/
