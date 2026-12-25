@@ -1,11 +1,11 @@
-# 2022-08-24 · Paired-end prototype
+# 2022-08-25 · Configurable threads and Python 3
 
 > **Historical excerpts only · 历史代码节选，不可直接运行**  
 > For analysis / 实际分析请使用 [TNTdetector Basic](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/basic-2023-05-15).
 
-A single sample was processed at a time. The driver selected a capture or resequencing routine and used a fixed 20 threads.
+The seventh argument set the thread count for alignment and sorting. Both detection routines were called with Python 3.
 
-**单样品双模式原型**　一次处理一份双端测序样品，按数据类型选择探针捕获或重测序检测程序。比对与排序固定使用 20 个线程。
+**可调线程与 Python 3**　比对和排序的线程数从固定的 20 改为由第七个参数指定，两条检测路径均改用 Python 3。
 
 The date identifies the development stage, not the publication date. The excerpts omit unrelated steps and use a placeholder for an external dependency. Read each block as selected lines, not a complete program.
 
@@ -19,7 +19,7 @@ The date identifies the development stage, not the publication date. The excerpt
 # Historical excerpt, for comparison only. Not a complete program.
 # index
 bwa index -a is ref.fa
-bwa mem -t 20 ref.fa $3 $4 | samtools sort -@ 20 -o align.sorted.bam
+bwa mem -t $7 ref.fa $3 $4 | samtools sort -@ $7 -o align.sorted.bam
 samtools index align.sorted.bam
 
 # find useful reads.
@@ -30,21 +30,21 @@ java -jar <external-JAR> FilterSamReads \
        I=align.sorted.bam \
        O=posible.bam \
        READ_LIST_FILE=posible.id \
-      FILTER=includeReadList
+       FILTER=includeReadList
 samtools view posible.bam > posible.sam
 awk '{print $1}' posible.sam | sort | uniq -c | awk '{if ($1 > 2) print $2}' > useful.id
 java -jar <external-JAR> FilterSamReads \
        I=posible.bam \
        O=useful.bam \
        READ_LIST_FILE=useful.id \
-      FILTER=includeReadList
-samtools sort -n -o useful.sorted.bam -T sorting -@ 20 useful.bam
+       FILTER=includeReadList
+samtools sort -n -o useful.sorted.bam -T sorting -@ $7 useful.bam
 samtools view useful.sorted.bam > useful.sam
 awk '{if ($6~/H/ || $6~/S/) print $0}' useful.sam  > t.sam
 awk '{if ($3 != "Exogenous") print $0}' t.sam > useful.thin.sam
 
-python scripts/sites.NGS.py
-python scripts/sites.py
+python3 scripts/sites.NGS.py
+python3 scripts/sites.py
 ```
 
 ### sites.py
