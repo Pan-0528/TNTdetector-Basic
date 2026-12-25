@@ -6,6 +6,18 @@
 
 This is a detection-only reconstruction of the early workflow through the May 2023 batch interface. The historical tags preserve selected source excerpts, not original release dates. The runnable code is on `main`. The source tree includes no biological datasets.
 
+## Development timeline · 开发历程
+
+| Stage | What changed | Download |
+|---|---|---|
+| [2022-08-24](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/early-2022-08-24) | Paired-end prototype · 单样品双模式原型 | [Excerpts / 节选](https://github.com/Pan-0528/TNTdetector-Basic/releases/download/early-2022-08-24/TNTdetector-early-2022-08-24.zip) |
+| [2022-08-25](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/early-2022-08-25) | Configurable threads and Python 3 · 可调线程与 Python 3 | [Excerpts / 节选](https://github.com/Pan-0528/TNTdetector-Basic/releases/download/early-2022-08-25/TNTdetector-early-2022-08-25.zip) |
+| [2022-09-28](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/early-2022-09-28) | Dedicated site detector · 独立位点检测入口 | [Excerpts / 节选](https://github.com/Pan-0528/TNTdetector-Basic/releases/download/early-2022-09-28/TNTdetector-early-2022-09-28.zip) |
+| [2023-05-15](https://github.com/Pan-0528/TNTdetector-Basic/releases/tag/basic-2023-05-15) | Single-sample and batch detection · 单样品与批量检测 | **[Run Basic / 可运行版](https://github.com/Pan-0528/TNTdetector-Basic/releases/download/basic-2023-05-15/TNTdetector-Basic.zip)** |
+
+The dates identify archived milestones. The three 2022 entries are non-runnable excerpts. For analysis, use **Basic**.  
+日期表示开发阶段。前三项仅展示历史代码节选，实际分析请下载基础版。
+
 ## Run a check
 
 Use Bash, Python 3.10+ (standard library), BWA and SAMtools with `sort -n` support. Keep the software separate from sample files. From the software directory:
